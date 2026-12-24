@@ -1,6 +1,9 @@
 
 'use strict';
 
+// Formspree endpoint
+const FORM_ENDPOINT = 'https://formspree.io/f/xwlbakrz';
+
 // Page elements
 const postcard = document.querySelector('.postcard');
 const greeting = document.querySelector('#greeting');
@@ -17,6 +20,10 @@ const reducedMotion = window.matchMedia(
 ).matches;
 
 let opening = false;
+
+// Configure the form
+requestForm.action = FORM_ENDPOINT;
+requestForm.method = 'POST';
 
 // Open the Christmas gift
 function openGift() {
@@ -141,13 +148,6 @@ backButton.addEventListener('click', closeGift);
 
 fitMobileCard();
 
-// Confirmation page URLs
-document.querySelector('#nextUrl').value =
-  new URL('thanks.html', window.location.href).href;
-
-document.querySelector('#formUrl').value =
-  window.location.origin + window.location.pathname;
-
 // Email delivery status
 const deliveryStatus = document.createElement('p');
 
@@ -160,7 +160,7 @@ submitButton.insertAdjacentElement(
   deliveryStatus
 );
 
-// Submit the email request using FormSubmit
+// Submit the gift card request using Formspree
 requestForm.addEventListener('submit', async (event) => {
   event.preventDefault();
 
@@ -170,62 +170,51 @@ requestForm.addEventListener('submit', async (event) => {
   submitButton.textContent = 'Sending…';
   deliveryStatus.hidden = true;
 
-  const formData = Object.fromEntries(
-    new FormData(requestForm)
+  const formData = new FormData();
+
+  formData.append('email', emailInput.value.trim());
+
+  formData.append(
+    'message',
+    'Please send my $50 Pappasito’s Christmas gift card.'
   );
-
-  delete formData._next;
-
-  const endpoint = new URL(requestForm.action);
-  endpoint.pathname = '/ajax' + endpoint.pathname;
 
   const controller = new AbortController();
 
-  // Stop waiting if the service has not responded in 15 seconds
   const timeout = setTimeout(() => {
     controller.abort();
   }, 15000);
 
   try {
-    const response = await fetch(endpoint.href, {
+    const response = await fetch(FORM_ENDPOINT, {
       method: 'POST',
 
       headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json'
+        Accept: 'application/json'
       },
 
-      body: JSON.stringify(formData),
+      body: formData,
       signal: controller.signal
     });
 
-    const result = await response.json();
-    const message = String(result.message || '');
-
-    if (/activat|confirm.*email|verification/i.test(message)) {
-      deliveryStatus.textContent =
-        'Email activation required. Please check your inbox.';
-
-      deliveryStatus.hidden = false;
-
-    } else if (
-      response.ok &&
-      (result.success === true || result.success === 'true')
-    ) {
+    if (response.ok) {
       window.location.href = 'thanks.html';
 
     } else {
       deliveryStatus.textContent =
-        'Unable to confirm delivery. Please try again.';
+        'Unable to send your email. Please try again.';
 
       deliveryStatus.hidden = false;
 
-      console.warn('FormSubmit response:', result);
+      console.error(
+        'Formspree response:',
+        response.status
+      );
     }
 
   } catch (error) {
     deliveryStatus.textContent =
-      'The email service did not respond. Please try again.';
+      'Connection error. Please try again.';
 
     deliveryStatus.hidden = false;
 
@@ -277,3 +266,4 @@ for (let i = 0; i < 25; i += 1) {
 
   snow.appendChild(flake);
 }
+
